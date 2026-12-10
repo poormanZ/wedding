@@ -1,6 +1,7 @@
 (() => {
   const LANG = document.documentElement.lang === "ja" ? "ja" : "ko";
-  const C = LANG === "ja" ? { ...window.INVITE, ...window.INVITE.ja } : window.INVITE;
+  const KO = window.INVITE;
+  const C = LANG === "ja" ? { ...KO, ...KO.ja } : KO;
   const T = {
     ko: {
       dow: ["일", "월", "화", "수", "목", "금", "토"],
@@ -33,31 +34,35 @@
     }
   }[LANG];
   const $ = (id) => document.getElementById(id);
-  const DOW = T.dow;
   // 방문자 시간대와 무관하게 예식지 기준 날짜·시각을 그대로 표시한다
   const [, Y, MO, D, H, MI] = C.date.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/).map(Number);
-  const when = new Date(Y, MO - 1, D, H, MI);
+  const theDay = new Date(Y, MO - 1, D);
+  const venueText = `${C.venue.name} ${C.venue.hall}`;
+
+  const photos = C.photos || [];
+  const full = (name) => "images/" + name;
+  const thumb = (name) => "images/thumb/" + name;
+  const wrap = (i) => (i + photos.length) % photos.length;
 
   // 대표 화면. 원본이 아직 없으면 thumb/ 의 작은 사진을 대신 쓰고, 그것도 없으면 액자 자리만 비워 둔다
-  const photos = C.photos || [];
-  const thumbOf = (src) => src.replace("images/", "images/thumb/");
+  const heroImg = $("heroImg");
+  const emptyHero = () => { heroImg.remove(); document.querySelector(".hero-photo").classList.add("empty"); };
   if (photos[0]) {
-    $("heroImg").onerror = function () {
-      if (!this.src.includes("/thumb/")) this.src = thumbOf(this.getAttribute("src"));
-      else { this.remove(); document.querySelector(".hero-photo").classList.add("empty"); }
+    heroImg.onerror = () => {
+      if (heroImg.getAttribute("src") === full(photos[0])) heroImg.src = thumb(photos[0]);
+      else emptyHero();
     };
-    $("heroImg").src = "images/" + photos[0];
+    heroImg.src = full(photos[0]);
   } else {
-    $("heroImg").remove();
-    document.querySelector(".hero-photo").classList.add("empty");
+    emptyHero();
   }
   $("heroMonth").textContent = MO;
   $("heroDay").textContent = D;
   $("gName").textContent = C.groom.name;
   $("bName").textContent = C.bride.name;
   const timeText = T.time(T.ampm(H), H > 12 ? H - 12 : H, MI);
-  $("heroWhen").textContent = T.when(Y, MO, D, DOW[when.getDay()], timeText);
-  $("heroWhere").textContent = `${C.venue.name} ${C.venue.hall}`;
+  $("heroWhen").textContent = T.when(Y, MO, D, T.dow[theDay.getDay()], timeText);
+  $("heroWhere").textContent = venueText;
 
   // 인사말과 혼주
   $("greetingText").textContent = C.greeting.join("\n");
@@ -69,7 +74,7 @@
   $("calGrid").setAttribute("aria-label", T.calAria(Y, MO));
   const first = new Date(Y, MO - 1, 1).getDay();
   const last = new Date(Y, MO, 0).getDate();
-  let cells = DOW.map((d, i) => `<span class="dow${i === 0 ? " sun" : ""}">${d}</span>`).join("");
+  let cells = T.dow.map((d, i) => `<span class="dow${i === 0 ? " sun" : ""}">${d}</span>`).join("");
   cells += "<span></span>".repeat(first);
   for (let d = 1; d <= last; d++) {
     const cls = [(first + d - 1) % 7 === 0 ? "sun" : "", d === D ? "the-day" : ""].join(" ").trim();
@@ -77,29 +82,29 @@
   }
   $("calGrid").innerHTML = cells;
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const diff = Math.round((new Date(Y, MO - 1, D) - today) / 86400000);
+  const diff = Math.round((theDay - today) / 86400000);
   $("dday").innerHTML = diff > 0 ? T.ddayLeft(diff) : diff === 0 ? T.ddayToday : T.ddayPast;
 
   // 사진: 작은 썸네일을 먼저 쓰고, 썸네일이 없으면 원본으로 대체한다. 모자란 칸은 빈 자리로 남긴다
   const gal = $("galGrid");
   gal.addEventListener("error", (e) => {
     const img = e.target; if (img.tagName !== "IMG") return;
-    const full = img.parentNode.dataset.src;
-    if (img.getAttribute("src") !== full) img.src = full; else img.remove();
+    const src = img.parentNode.dataset.src;
+    if (img.getAttribute("src") !== src) img.src = src; else img.remove();
   }, true);
   const slots = Math.max(photos.length, C.photoSlots || 0);
   gal.innerHTML = Array.from({ length: slots }, (_, i) => photos[i]
-    ? `<button type="button" data-src="images/${photos[i]}" aria-label="${T.photo(i + 1)}"><img src="images/thumb/${photos[i]}" alt="" loading="lazy" decoding="async"></button>`
+    ? `<button type="button" data-src="${full(photos[i])}" aria-label="${T.photo(i + 1)}"><img src="${thumb(photos[i])}" alt="" loading="lazy" decoding="async"></button>`
     : `<span class="empty"></span>`).join("");
   const viewer = $("viewer"), vImg = $("viewerImg");
-  vImg.onerror = () => { if (!vImg.src.includes("/thumb/")) vImg.src = thumbOf(vImg.getAttribute("src")); };
   let cur = 0;
+  vImg.onerror = () => { if (vImg.getAttribute("src") === full(photos[cur])) vImg.src = thumb(photos[cur]); };
   const show = (i) => {
-    cur = (i + photos.length) % photos.length;
-    vImg.src = "images/" + photos[cur];
+    cur = wrap(i);
+    vImg.src = full(photos[cur]);
     $("viewerCount").textContent = `${cur + 1} / ${photos.length}`;
     // 다음·이전 사진을 미리 받아 두면 넘길 때 끊기지 않는다
-    [cur + 1, cur - 1].forEach(j => { new Image().src = "images/" + photos[(j + photos.length) % photos.length]; });
+    [cur + 1, cur - 1].forEach(j => { new Image().src = full(photos[wrap(j)]); });
   };
   gal.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -125,18 +130,24 @@
   });
   viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.close(); });
 
-  // 오시는 길
-  $("venueName").textContent = `${C.venue.name} ${C.venue.hall}`;
+  // 오시는 길. 지도 검색어는 일본어판에서도 한국어 이름·주소를 쓴다
+  $("venueName").textContent = venueText;
   $("venueAddr").textContent = C.venue.address;
-  const q = encodeURIComponent(window.INVITE.venue.name);
+  const q = encodeURIComponent(KO.venue.name);
   $("naverLink").href = "https://map.naver.com/p/search/" + q;
   $("kakaoLink").href = "https://map.kakao.com/link/search/" + q;
-  if ($("googleLink")) $("googleLink").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(window.INVITE.venue.address);
+  if ($("googleLink")) $("googleLink").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(KO.venue.address);
   $("transit").innerHTML = C.venue.transit.map(t => `<dt>${t.label}</dt><dd>${
     Array.isArray(t.text) ? `<ul>${t.text.map(x => `<li>${x}</li>`).join("")}</ul>` : t.text}</dd>`).join("");
 
   // 복사와 안내
-  const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); };
+  let toastTimer;
+  const toast = (msg) => {
+    const t = $("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+  };
   const copy = async (text, msg) => {
     try { await navigator.clipboard.writeText(text); toast(msg); }
     catch { toast(T.copyFail); }
@@ -185,8 +196,7 @@
 
   // 공유
   $("share").onclick = async () => {
-    const data = { title: document.title, url: location.href };
-    if (navigator.share) { try { await navigator.share(data); } catch {} }
+    if (navigator.share) { try { await navigator.share({ title: document.title, url: location.href }); } catch {} }
     else copy(location.href, T.copiedLink);
   };
 })();
