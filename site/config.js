@@ -6,7 +6,7 @@ window.INVITE = {
   date: "2027-02-06T11:30:00+09:00", // 예식 시각
   venue: {
     name: "네이버 1784",
-    hall: "그린웨딩홀",
+    hall: "28층 스카이홀",
     address: "경기도 성남시 분당구 정자일로 95 네이버 1784",
     transit: [
       { label: "전철", text: "정자역 3번 출구" },
@@ -47,7 +47,7 @@ window.INVITE = {
     bride: { name: "谷口由莉", father: "谷口武敏", mother: "谷口美貴子", relation: "娘" },
     venue: {
       name: "NAVER 1784",
-      hall: "グリーンウェディングホール",
+      hall: "28階スカイホール",
       address: "京畿道 城南市 盆唐区 亭子一路95 NAVER 1784",
       transit: [
         { label: "地下鉄", text: "新盆唐線・水仁盆唐線 亭子(チョンジャ)駅 3番出口" },
